@@ -10,7 +10,7 @@
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/js/all.min.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600&family=IBM+Plex+Sans:wght@400;500&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
-  /* ===== Couleurs : modifie ici pour changer tout le thème ===== */
+  /* Couleurs */
   :root {
     --bg: #000000;        /* noir pur */
     --surface: #0B0B0D;
@@ -55,7 +55,7 @@
   nav ul a:hover { color: var(--accent); }
 
   /* ===== Hero ===== */
-  .hero { display: flex; flex-direction: column; justify-content: center; min-height: 72vh; padding: 2rem 0 5rem; }
+  .hero { display: flex; flex-direction: column; justify-content: center; min-height: 55vh; padding: 2rem 0 1rem; }
   h1, h2, h3 { font-family: "Chakra Petch", "IBM Plex Sans", sans-serif; font-weight: 600; line-height: 1.1; margin: 0; letter-spacing: -.01em; }
   h1 { font-size: clamp(3rem, 9vw, 6rem); }
   .cursor { display: inline-block; width: .1em; height: .85em; border-radius: 2px; background: var(--accent); margin-left: .08em; box-shadow: 0 0 14px var(--accent); }
@@ -68,7 +68,7 @@
 
 
   /* ===== Sections ===== */
-  section { padding: 5rem 0; }
+  section { padding: 3rem 0; }
   h2 { font-size: 1.9rem; margin-bottom: 2.25rem; }
   h2::after { content: ""; display: block; width: 28px; height: 2px; margin-top: .9rem; background: var(--accent); box-shadow: 0 0 10px var(--accent); }
 
@@ -85,18 +85,8 @@
   .frise strong { font-weight: 500; display: block; }
   .frise .where { color: var(--muted); font-size: .92rem; }
 
-  /* Write-ups */
-  .writeups { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
-  .writeups li { border-bottom: 1px solid var(--line); }
-  .writeups a { display: flex; justify-content: space-between; align-items: baseline; gap: 1.5rem; padding: 1.4rem 0; text-decoration: none; color: var(--ink); transition: padding .3s; }
-  .writeups a:hover { padding-left: .75rem; }
-  .writeups a:hover h3 { color: var(--accent); }
-  .writeups h3 { font-size: 1.15rem; font-weight: 500; transition: color .2s; }
-  .writeups p { margin: .25rem 0 0; color: var(--muted); font-size: .92rem; }
-  .meta { font-family: "JetBrains Mono", monospace; font-size: .75rem; color: var(--muted); white-space: nowrap; }
-  .soon { opacity: .4; pointer-events: none; }
-
   /* Projets : bordure lumineuse qui suit la souris */
+  .meta { font-family: "JetBrains Mono", monospace; font-size: .75rem; color: var(--muted); white-space: nowrap; }
   .projects { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 1rem; }
   .project { position: relative; border-radius: 14px; padding: 1.6rem; background: var(--surface); border: 1px solid var(--line); display: flex; flex-direction: column; gap: .6rem; overflow: hidden; }
   .project::before { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; background: radial-gradient(260px circle at var(--mx, -100px) var(--my, -100px), var(--accent), transparent 70%); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; pointer-events: none; }
@@ -137,7 +127,6 @@
     .frise::before { top: 0; bottom: 0; left: 5px; right: auto; width: 1px; height: auto; background: linear-gradient(180deg, var(--line), var(--accent)); }
     .frise li { padding: 0 0 1.75rem 2rem; }
     .hero { min-height: 0; padding: 3rem 0 3.5rem; }
-    .writeups a { flex-direction: column; gap: .4rem; }
     .skills div { grid-template-columns: 1fr; gap: .25rem; }
     .spotlight { display: none; }
   }
@@ -150,8 +139,7 @@
   <nav>
     <ul>
       <li><a href="#about">À propos</a></li>
-      <li><a href="#labs">Labs</a></li>
-      <li><a href="#projets">Projets</a></li>
+      <li><a href="#labs">Labs et projets</a></li>
       <li><a href="#contact">Contact</a></li>
     </ul>
   </nav>
@@ -160,7 +148,7 @@
   <header class="hero">
     <div>
       <h1>Nada Shaala<span class="cursor" aria-hidden="true"></span></h1>
-      <p>Étudiante en cybersécurité à Guardia. Je cherche un stage ou une alternance en sécurité offensive et applicative.</p>
+      <p>Étudiante en cybersécurité à Guardia. Je cherche un stage ou une alternance en sécurité offensive. </p>
       <div class="btns">
         <a href="#labs" class="btn btn-main">Voir mes labs</a>
         <a href="CV_Nada_SHAALA.pdf" class="btn">Télécharger mon CV</a>
@@ -180,52 +168,27 @@
     </ol>
   </section>
 
-  <!-- ===== CARNET DE BORD (menu : Labs) ===== -->
+  <!-- ===== LABS ET PROJETS ===== -->
   <section id="labs" class="reveal">
-    <h2>Carnet de bord</h2>
-    <ul class="writeups">
-      <li>
-        <a href="labs/anatomie-requete-http.html">
-          <div>
-            <h3>Anatomie d’une requête HTTP</h3>
-            <p>Intercepter et décortiquer une requête avec Burp Suite sur une cible locale.</p>
-          </div>
-          <span class="meta">Burp Suite / HTTP</span>
-        </a>
-      </li>
-      <li class="soon">
-        <a href="#" aria-disabled="true">
-          <div>
-            <h3>Titre du prochain lab</h3>
-            <p>Description.</p>
-          </div>
-          <span class="meta">À venir</span>
-        </a>
-      </li>
-    </ul>
-  </section>
-
-  <!-- ===== PROJETS ===== -->
-  <section id="projets" class="reveal">
-    <h2>Projets</h2>
+    <h2>Labs et projets</h2>
     <div class="projects">
       <article class="project">
-        <span class="meta">Python / Réseau</span>
-        <h3>Nom du projet</h3>
-        <p>Ce que fait le projet, ce que tu as appris, et l’angle sécurité.</p>
-        <a href="#">Voir sur GitHub</a>
+        <span class="meta">Prometheus / Grafana</span>
+        <h3>Superviser un parc de VM avec Prometheus et Grafana</h3>
+        <p>Collecter les métriques de VM Linux et Windows, déclencher des alertes Discord et simuler un incident.</p>
+        <a href="labs/supervision-prometheus-grafana.html">Lire le lab</a>
+      </article>
+      <article class="project">
+        <span class="meta">C++ / ESP32</span>
+        <h3>Pandatchi</h3>
+        <p>Un Tamagotchi sur ESP32 avec écran OLED et 3 boutons : besoins vitaux, boutique et mini-jeu Snake. Projet mené en équipe comme le lancement d’un produit.</p>
+        <a href="https://github.com/ahmedokchi/Pandatchi" target="_blank" rel="noopener">Voir sur GitHub</a>
       </article>
       <article class="project">
         <span class="meta">VirtualBox / Kali</span>
         <h3>Homelab</h3>
         <p>Ton environnement de test : machines, outils, objectifs.</p>
         <a href="#">Voir le détail</a>
-      </article>
-      <article class="project">
-        <span class="meta">Web</span>
-        <h3>Projet de dev</h3>
-        <p>Un projet du BUT.</p>
-        <a href="#">Voir sur GitHub</a>
       </article>
     </div>
   </section>
@@ -256,7 +219,6 @@
 
 <script>
 
-  // Apparaition au défilement
   const io = new IntersectionObserver(entries => {
     entries.forEach(e => {
       if (!e.isIntersecting) return;

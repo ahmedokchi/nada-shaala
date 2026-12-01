@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Supervision avec Prometheus et Grafana · Nada Shaala</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600&family=IBM+Plex+Sans:wght@400;500&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #000000;
+    --surface: #0B0B0D;
+    --ink: #F4F2F7;
+    --muted: #A29DAB;
+    --line: #26252B;
+    --accent: #A855FF;
+    --ok: #5FE3A5;
+    color-scheme: dark;
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 400 1.05rem/1.75 "IBM Plex Sans", system-ui, sans-serif;
+    padding: env(safe-area-inset-top, 0) 0 env(safe-area-inset-bottom, 0);
+  }
+  ::selection { background: var(--accent); color: #000; }
+  a { color: var(--accent); text-underline-offset: 3px; }
+  .wrap { max-width: 920px; margin: 0 auto; padding: 0 1.5rem; }
+
+  .back { display: inline-block; margin: 2rem 0 3rem; color: var(--muted); text-decoration: none; font-size: .9rem; transition: color .2s; }
+  .back:hover { color: var(--accent); }
+
+  h1, h2 { font-family: "Chakra Petch", "IBM Plex Sans", sans-serif; font-weight: 600; line-height: 1.15; letter-spacing: -.01em; margin: 0; }
+  h1 { font-size: clamp(2.2rem, 6vw, 3.2rem); }
+  h2 { font-size: 1.5rem; margin: 3.5rem 0 1rem; }
+  h2::after { content: ""; display: block; width: 24px; height: 2px; margin-top: .7rem; background: var(--accent); box-shadow: 0 0 10px var(--accent); }
+  p { margin: 0 0 1.1rem; }
+
+  /* Fiche d’identité du lab */
+  .infos { display: flex; flex-wrap: wrap; gap: 1rem 3rem; margin: 2rem 0 0; padding: 1.25rem 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  .infos dt { font-family: "JetBrains Mono", monospace; font-size: .72rem; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+  .infos dd { margin: .2rem 0 0; font-size: .95rem; }
+
+  /* Blocs de code / requêtes */
+  pre { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 1.1rem 1.25rem; overflow-x: auto; font: .85rem/1.7 "JetBrains Mono", monospace; margin: 0 0 1.5rem; }
+  code { font-family: "JetBrains Mono", monospace; font-size: .88em; background: var(--surface); border: 1px solid var(--line); border-radius: 5px; padding: .1rem .35rem; }
+  pre code { background: none; border: 0; padding: 0; font-size: inherit; }
+  .k { color: var(--accent); }
+  .s { color: var(--ok); }
+
+  /* Captures d’écran */
+  figure { margin: 0 0 1.5rem; }
+  figure img { width: 100%; border-radius: 12px; border: 1px solid var(--line); display: block; }
+  figcaption { font-size: .85rem; color: var(--muted); margin-top: .5rem; }
+  .placeholder { border: 1px dashed var(--line); border-radius: 12px; padding: 3rem 1rem; text-align: center; color: var(--muted); font-size: .9rem; }
+
+  /* Encadré « à retenir » */
+  .note { border-left: 2px solid var(--accent); padding: .25rem 0 .25rem 1.1rem; margin: 0 0 1.5rem; color: var(--muted); }
+  .note strong { color: var(--ink); }
+
+  ul.learn { padding-left: 1.2rem; margin: 0 0 1.1rem; }
+  ul.learn li { margin-bottom: .5rem; }
+  ul.learn li::marker { color: var(--accent); }
+
+  footer { margin: 5rem 0 3rem; padding-top: 1.5rem; border-top: 1px solid var(--line); display: flex; justify-content: space-between; font-size: .85rem; }
+  footer a { text-decoration: none; }
+  /* Halo qui suit la souris (même effet que l’accueil) */
+  .spotlight {
+    position: fixed; inset: 0; pointer-events: none; z-index: 0;
+    background:
+      radial-gradient(380px circle at calc(var(--x, 50%) - 90px) calc(var(--y, -20%) + 40px), rgba(255, 79, 163, .10), transparent 60%),  /* rose */
+      radial-gradient(380px circle at calc(var(--x, 50%) + 90px) calc(var(--y, -20%) - 40px), rgba(59, 158, 255, .10), transparent 60%),  /* bleu */
+      radial-gradient(520px circle at var(--x, 50%) var(--y, -20%), rgba(168, 85, 255, .11), transparent 60%);                            /* violet */
+  }
+  .wrap { position: relative; z-index: 1; }
+  @media (max-width: 760px) { .spotlight { display: none; } }
+</style>
+</head>
+<body>
+<div class="spotlight" aria-hidden="true"></div>
+<div class="wrap">
+
+  <a href="../index.html#labs" class="back">← Retour aux labs et projets</a>
+
+  <header>
+    <h1>Superviser un parc de VM avec Prometheus et Grafana</h1>
+    <dl class="infos">
+      <div><dt>Date</dt><dd>Novembre 2026</dd></div>
+      <div><dt>Outils</dt><dd>Prometheus, Grafana, Alertmanager, Docker</dd></div>
+      <div><dt>Thème</dt><dd>Supervision et détection</dd></div>
+    </dl>
+  </header>
+
+  <h2>Objectif</h2>
+  <p>Mettre en place une supervision complète de machines virtuelles Linux et Windows : collecter les métriques, les afficher dans des tableaux de bord, déclencher des alertes avec notification sur Discord, simuler des incidents et restreindre l’accès aux services, car Prometheus n’a pas d’authentification native.</p>
+  <p>Tout tourne sur un Mac Apple Silicon avec VMware Fusion. Toutes les VM, Windows 11 compris, sont donc en ARM64.</p>
+
+  <h2>Mise en place</h2>
+  <p>Le serveur de supervision <code>prom-srv</code> héberge Prometheus, Grafana et Alertmanager. Trois machines supervisées exposent leurs métriques : deux Ubuntu avec <code>node_exporter</code> et un Windows avec <code>windows_exporter</code>. Prometheus fonctionne en <strong>pull</strong> : toutes les 15 secondes, il interroge (« scrape ») la page de métriques de chaque exporter. Si la requête échoue, la série <code>up</code> passe à 0, ce qui sert de base à l’alerte de disponibilité.</p>
+  <figure>
+    <img src="img/supervision-schema.jpg" alt="Schéma d’architecture : prom-srv au centre, trois machines supervisées, le Mac et la passerelle NAT" loading="lazy">
+    <figcaption>Architecture : réseau NAT VMware 192.168.26.0/24.</figcaption>
+  </figure>
+<pre><code><span class="k">prom-srv</span>        192.168.26.10   Prometheus :9090, Grafana :3000, Alertmanager :9093
+<span class="k">ubuntu-machine</span>  192.168.26.11   node_exporter :9100
+<span class="k">Windows 11</span>      192.168.26.12   windows_exporter :9182
+<span class="k">ubuntu-machine2</span> 192.168.26.14   node_exporter :9100 (clone)</code></pre>
+  <div class="note"><strong>À noter :</strong> les adresses de prom-srv changeaient à chaque redémarrage, à cause de profils NetworkManager et netplan en double. La solution fiable a été de réserver les adresses dans le DHCP de VMware, par adresse MAC.</div>
+
+  <h2>Démarche</h2>
+  <p><strong>1. Collecte.</strong> Prometheus est installé depuis le dépôt Ubuntu et tourne comme service systemd. Les cibles sont déclarées dans <code>prometheus.yml</code> ; la syntaxe est validée avec <code>promtool check config</code> avant chaque redémarrage.</p>
+  <p><strong>2. Tableaux de bord.</strong> Pour Linux, le tableau de bord communautaire <em>Node Exporter Full</em> fonctionne directement. Pour Windows, plusieurs tableaux importés restaient vides (« No data ») : la version 0.32 de windows_exporter a renommé des métriques, par exemple <code>windows_cpu_time_total</code> est devenue <code>windows_cpu_time_seconds_total</code>. J’ai donc construit le tableau de bord à la main, avec des requêtes validées une par une dans Prometheus.</p>
+  <figure>
+    <img src="img/supervision-dashboard-windows.jpg" alt="Tableau de bord Grafana Windows avec le CPU et la mémoire disponible" loading="lazy">
+    <figcaption>Tableau de bord Windows construit à la main : CPU et mémoire disponible.</figcaption>
+  </figure>
+  <div class="note"><strong>À noter :</strong> un tableau de bord vide ne veut pas dire que la collecte est en panne. Ici, les données étaient bien dans Prometheus ; seules les requêtes du tableau ne correspondaient plus aux noms de métriques.</div>
+
+  <p><strong>3. Alertes.</strong> Neuf règles sont définies dans <code>alerts.yml</code> : disponibilité, CPU, mémoire, disque, redémarrage et échecs de connexion SSH. Voici celle du CPU :</p>
+<pre><code>- <span class="k">alert:</span> CPUEleve_Linux
+  <span class="k">expr:</span> 100 - (avg by(instance)(rate(node_cpu_seconds_total{mode="idle"}[2m])) * 100) &gt; 90
+  <span class="k">for:</span> 40s
+  <span class="k">labels:</span> { severity: warning }</code></pre>
+  <p>Le <code>for: 40s</code> évite de déclencher sur un pic très court. Alertmanager regroupe les alertes et les envoie sur un salon Discord, avec un message « RESOLVED » au retour à la normale.</p>
+  <figure>
+    <img src="img/supervision-discord-firing.jpg" alt="Notification Discord de l’alerte CPUEleve_Linux" loading="lazy">
+    <figcaption>Notification Discord de l’alerte CPUEleve_Linux (l’URL du webhook n’apparaît nulle part).</figcaption>
+  </figure>
+  <p>Prometheus n’a pas de métrique pour les échecs d’authentification. Pour la règle <code>SSHTentativesEchouees</code>, un script lancé chaque minute compte les « Failed password » du journal SSH et les expose via le collecteur <code>textfile</code> de node_exporter. L’alerte se déclenche au-delà de 3 échecs sur 1 minute.</p>
+
+  <h2>Simulation d’un incident</h2>
+  <p>Pour tester la chaîne complète, j’ai saturé le CPU d’ubuntu-machine avec <code>stress</code>. Je l’ai fait sur un client, pas sur prom-srv, pour ne pas casser la supervision pendant le test.</p>
+<pre><code>stress <span class="k">--cpu</span> $(nproc) <span class="k">--timeout</span> 240</code></pre>
+  <figure>
+    <img src="img/supervision-cpu-100.jpg" alt="Node Exporter Full : le CPU monte à 100 %" loading="lazy">
+    <figcaption>Le CPU passe à 100 % dans Node Exporter Full.</figcaption>
+  </figure>
+  <figure>
+    <img src="img/supervision-historique-alertes.jpg" alt="Historique des alertes dans Grafana : CPUEleve_Linux en Firing" loading="lazy">
+    <figcaption>Historique des alertes : CPUEleve_Linux passe en Firing sur la machine testée.</figcaption>
+  </figure>
+  <p>Un autre cas réel s’est présenté sans que je le provoque : en éteignant les VM pour prendre des instantanés, trois cibles sont passées à <code>up == 0</code> et la règle <code>VMIndisponible</code> s’est déclenchée.</p>
+
+  <h2>Sécurisation</h2>
+  <p>Toute machine pouvant joindre le port 9090 peut lire les métriques. J’ai limité l’accès avec <code>ufw</code>, selon le principe du moindre privilège :</p>
+<pre><code><span class="k">prom-srv</span>                   22, 3000, 9090 depuis 192.168.26.1 (le Mac) uniquement
+<span class="k">ubuntu-machine, -machine2</span>  22 depuis le Mac ; 9100 depuis prom-srv uniquement</code></pre>
+  <figure>
+    <img src="img/supervision-ufw.jpg" alt="ufw status sur prom-srv : règles restreintes à 192.168.26.1" loading="lazy">
+    <figcaption><code>ufw status</code> sur prom-srv après correction.</figcaption>
+  </figure>
+  <p>En vérifiant les règles, j’ai trouvé deux entrées qui ouvraient le port 9090 à « Anywhere » : elles expliquaient pourquoi une autre VM pouvait encore atteindre Prometheus. Après correction, un <code>curl</code> depuis ubuntu-machine2 expire (timeout), alors que les cibles restent <code>UP</code> : le scrape est un trafic sortant de prom-srv, donc non bloqué.</p>
+
+  <h2>Bonus : Zabbix sur prom-srv</h2>
+  <p>Pour comparer les deux approches, j’ai déployé Zabbix 7.0 avec Docker Compose sur prom-srv (base MySQL, serveur et interface web), et installé l’agent directement sur la machine pour qu’il mesure le vrai système et non un conteneur. Zabbix ne supervise que prom-srv.</p>
+  <figure>
+    <img src="img/supervision-zabbix-problemes.jpg" alt="Problèmes détectés par Zabbix : agent indisponible puis disque presque plein" loading="lazy">
+    <figcaption>Zabbix signale « Space is low (used &gt; 80%) » sur prom-srv.</figcaption>
+  </figure>
+  <p>Le même événement a été détecté par les deux outils : Zabbix avec son modèle Linux prêt à l’emploi (seuil de 80 %), Prometheus avec la règle configurée <code>DisqueAlmostPlein_Linux</code> (seuil de 85 %), notifiée sur Discord.</p>
+
+  <h2>Résultat</h2>
+  <p>La chaîne de supervision est opérationnelle : les exporters exposent les métriques, Prometheus les collecte, Grafana les affiche, les règles détectent les anomalies et Alertmanager notifie sur Discord. L’accès aux services est restreint par pare-feu.</p>
+  <p>Limites : l’adresse du Windows reste attribuée par DHCP, il n’y a pas d’authentification ni de chiffrement (HTTP), et Prometheus ne conserve ses données que sur une durée limitée.</p>
+
+  <h2>Ce que j’ai appris</h2>
+  <ul class="learn">
+    <li>Le modèle pull de Prometheus : <code>up</code>, le scrape, et comment écrire une règle d’alerte avec PromQL et <code>for</code>.</li>
+    <li>Une supervision peut aussi servir à la détection : échecs SSH, redémarrages inattendus, disque saturé.</li>
+    <li>Ce que je ferais ensuite : un reverse proxy avec authentification et TLS devant Prometheus, et le déploiement des exporters avec Ansible.</li>
+  </ul>
+
+  <footer>
+    <a href="../index.html#labs">← Labs et projets</a>
+    <span style="color: var(--muted)">Nada Shaala</span>
+  </footer>
+</div>
+<script>
+  if (window.matchMedia('(pointer: fine)').matches) {
+    const spot = document.querySelector('.spotlight');
+    window.addEventListener('pointermove', e => {
+      spot.style.setProperty('--x', e.clientX + 'px');
+      spot.style.setProperty('--y', e.clientY + 'px');
+    });
+  }
+</script>
+</body>
+</html>
