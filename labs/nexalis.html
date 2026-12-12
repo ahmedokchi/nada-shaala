@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>NEXALIS : infrastructure réseau segmentée, sécurisée et supervisée · Nada Shaala</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600&family=IBM+Plex+Sans:wght@400;500&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/style.css">
+</head>
+<body class="lab">
+<div class="spotlight" aria-hidden="true"></div>
+<div class="wrap">
+
+  <a href="../index.html#labs" class="back">← Retour aux labs et projets</a>
+
+  <header>
+    <h1>NEXALIS : infrastructure réseau segmentée, sécurisée et supervisée</h1>
+    <dl class="infos">
+      <div><dt>Date</dt><dd>Décembre 2026</dd></div>
+      <div><dt>Type</dt><dd>Projet de groupe (6 personnes), B2 Cybersécurité, Guardia</dd></div>
+      <div><dt>Outils</dt><dd>pfSense, Cisco IOS, Active Directory, nginx, rsyslog, NTP, Zabbix</dd></div>
+      <div><dt>Mon rôle</dt><dd>DMZ et WEB01, journaux centralisés, NTP</dd></div>
+    </dl>
+  </header>
+
+  <h2>Objectif</h2>
+  <p>NEXALIS Services est une entreprise fictive de 60 salariés répartis en cinq services. Le cahier des charges demandait quatre choses : séparer les services et les serveurs, contrôler qui se branche au réseau, centraliser les comptes et les droits, et superviser l’ensemble pour réagir vite en cas d’incident.</p>
+  <p>La maquette compte 14 équipements virtuels et 12 interfaces filtrées. Elle a été montée sur <strong>Proxfibre</strong>, une plateforme de labs créée par des étudiants de l’école.</p>
+  <div class="note"><strong>Un travail d’équipe :</strong> chacun des six membres avait un périmètre précis.</div>
+  <h2>Architecture</h2>
+  <p>Le pare-feu <strong>FW01</strong> (pfSense) est au centre : c’est la passerelle de chaque VLAN, donc tout passage d’une zone à une autre est filtré, avec un refus par défaut. <strong>WEB01</strong>, le serveur web, est seul dans la DMZ, et <strong>MONLOG01</strong> porte les journaux et la supervision dans sa propre zone.</p>
+  <figure>
+    <img src="img/schema.jpg" alt="Schéma logique du réseau NEXALIS" loading="lazy">
+    <figcaption>Schéma logique du réseau NEXALIS.</figcaption>
+  </figure>
+  <figure>
+    <img src="img/lab_proxfibre.png" alt="Topologie du lab NEXALIS dans Proxfibre : FW01 au centre, switchs SW1 à SW3, zones par VLAN, plan des VLAN et des adresses IP" loading="lazy">
+    <figcaption>Le même réseau monté dans Proxfibre : une zone par VLAN, avec le plan des VLAN et des adresses.</figcaption>
+  </figure>
+  <p>Répartition des rôles dans l’équipe :</p>
+  <table>
+    <tr><th>Membre</th><th>Périmètre</th></tr>
+    <tr><td>Camarade</td><td>Pare-feu FW01 : règles, NAT, relais DHCP, Suricata, sauvegardes</td></tr>
+    <tr><td>Camarade</td><td>Commutation Cisco : VLAN, trunks, LACP, RSTP, port security, SSH</td></tr>
+    <tr><td>Camarade</td><td>Active Directory, DNS, DHCP, GPO, Kerberos</td></tr>
+    <tr><td>Camarade</td><td>PKI, 802.1X avec NPS, LDAPS, DNSSEC</td></tr>
+    <tr class="me"><td><strong>Nada (moi)</strong></td><td><strong>DMZ et WEB01, journaux centralisés, synchronisation NTP</strong></td></tr>
+    <tr><td>Camarade</td><td>Supervision : Zabbix et Grafana</td></tr>
+  </table>
+
+  <h2>Mise en place : WEB01 en DMZ</h2>
+  <p>WEB01 tourne sous Debian 12 avec nginx. Il n’est publié qu’en HTTPS (TLS 1.2 et 1.3), avec une redirection automatique de HTTP vers HTTPS.</p>
+  <p>Le pare-feu local <code>ufw</code> refuse toute entrée par défaut : seuls les ports 80 et 443 sont ouverts, et SSH n’est accepté que depuis le poste d’administration. SSH est durci : connexion root interdite, un seul utilisateur autorisé depuis une seule adresse, trois essais maximum.</p>
+<pre><code><span class="k">PermitRootLogin</span> no
+<span class="k">AllowUsers</span> ssh@10.60.50.10
+<span class="k">MaxAuthTries</span> 3</code></pre>
+  <p>Sur FW01, seul le port 443 est publié vers le WAN de test, et la DMZ ne peut initier aucune connexion vers le réseau interne.</p>
+  <figure>
+    <img src="img/web-https.jpg" alt="Réponse HTTPS 200 depuis le WAN de test" loading="lazy">
+    <figcaption>Depuis le WAN de test, le site répond en HTTPS (200 OK).</figcaption>
+  </figure>
+  <figure>
+    <img src="img/dmz-bloque.jpg" alt="Journal du pare-feu : WEB01 vers DC01 bloqué" loading="lazy">
+    <figcaption>Isolement prouvé : le journal du pare-feu montre WEB01 bloqué vers DC01.</figcaption>
+  </figure>
+
+  <h2>Démarche : journaux centralisés et heure commune</h2>
+  <p><strong>1. Centralisation.</strong> MONLOG01 reçoit avec <code>rsyslog</code> les journaux de WEB01, du pare-feu, du contrôleur de domaine et des switchs, rangés dans un dossier par source.</p>
+  <figure>
+    <img src="img/logs.jpg" alt="Un dossier de journaux par source sur MONLOG01" loading="lazy">
+    <figcaption>Un dossier par source sur MONLOG01.</figcaption>
+  </figure>
+  <p><strong>2. Authentifications.</strong> Le contrôleur de domaine envoie ses événements d’authentification (accès accordé ou refusé, échecs, verrouillages) avec NXLog.</p>
+  <figure>
+    <img src="img/nps.jpg" alt="Événements NPS reçus sur MONLOG01" loading="lazy">
+    <figcaption>Événements d’authentification du contrôleur de domaine reçus sur MONLOG01.</figcaption>
+  </figure>
+  <p><strong>3. Rotation.</strong> Les journaux tournent chaque jour, sont conservés 14 jours et compressés, pour tenir sur un disque limité.</p>
+  <figure>
+    <img src="img/npsrotation.jpg" alt="Rotation des journaux" loading="lazy">
+    <figcaption>Rotation des journaux : quotidienne, 14 conservés, compressés.</figcaption>
+  </figure>
+  <p><strong>4. Heure commune.</strong> La chaîne NTP part du pare-feu, passe par le contrôleur de domaine, puis atteint les machines internes.</p>
+  <figure>
+    <img src="img/ntp.jpg" alt="Sources NTP sur MONLOG01" loading="lazy">
+    <figcaption>NTP : le pare-feu est sélectionné, le contrôleur de domaine est joignable.</figcaption>
+  </figure>
+  <div class="note"><strong>À noter :</strong> une heure commune est indispensable à Kerberos, et sans elle les événements de deux machines différentes ne peuvent pas être comparés.</div>
+
+  <h2>Le reste du projet</h2>
+  <p>Mon périmètre ne fonctionne que parce que les autres briques sont en place : sans pare-feu, je n’ai pas de DMZ, sans annuaire, pas d’événements d’authentification à centraliser, sans switchs configurés, pas de réseau. Voici ce que chacun a construit et comment.</p>
+
+  <h3>Pare-feu FW01</h3>
+  <p>FW01 est un pfSense 2.7.2 configuré presque entièrement par un script PHP, ce qui le rend reproductible : le lab a été remis à zéro deux fois le 2 décembre et le pare-feu a été reconstruit à l’identique en une dizaine de minutes. Le script crée 12 interfaces (les VLAN, le WAN de test, la sortie Internet, la DMZ et la supervision), 13 alias et plus de 50 règles.</p>
+  <ul>
+    <li><strong>Refus par défaut</strong> sur chaque interface : seuls les flux écrits dans la matrice de flux passent, tout le reste est bloqué et journalisé.</li>
+    <li><strong>Ordre des règles pensé</strong> : le refus vers les réseaux internes passe avant l’autorisation vers Internet, pour que la navigation n’ouvre jamais le réseau interne.</li>
+    <li><strong>Administration restreinte</strong> : l’interface web du pare-feu n’est joignable que depuis le poste d’administration, avec une session limitée à 15 minutes.</li>
+    <li><strong>Services réseau</strong> : NAT sortant, publication du port 443 vers WEB01, relais DHCP vers le contrôleur de domaine, DNS et source NTP du réseau.</li>
+    <li><strong>Détection</strong> : Suricata surveille le WAN et la DMZ. Une rafale de connexions depuis le poste « attaquant » est détectée, puis l’adresse source est bloquée.</li>
+    <li><strong>Sauvegarde</strong> : la configuration est envoyée chaque nuit au serveur de sauvegarde, avec une empreinte SHA-256 comparée des deux côtés.</li>
+  </ul>
+  <figure>
+    <img src="img/fw.jpg" alt="Test de filtrage depuis PC-USER01" loading="lazy">
+    <figcaption>Pare-feu : depuis un poste, l’interne est bloqué et Internet passe.</figcaption>
+  </figure>
+
+  <h3>Commutation Cisco</h3>
+  <p>Trois switchs : SW1 au cœur, relié au pare-feu par un trunk, SW2 et SW3 en accès. Chaque usage a son VLAN, et la gestion des switchs est isolée dans un VLAN dédié.</p>
+  <ul>
+    <li><strong>VLAN et trunks 802.1Q</strong> : VLAN nommés, trunks avec liste de VLAN autorisés explicite, VLAN natif 999 vide et ports inutilisés rangés dans le VLAN 998 et désactivés.</li>
+    <li><strong>Redondance</strong> : deux agrégats LACP entre switchs et Rapid-PVST+ avec SW1 comme racine. Si un câble tombe, le lien continue.</li>
+    <li><strong>Protection des ports</strong> : port security sur le port d’un serveur, DHCP snooping pour ignorer un faux serveur DHCP, PortFast et BPDU Guard sur les ports de postes.</li>
+    <li><strong>Administration</strong> : SSH v2 uniquement, pas de Telnet, et SNMPv3 chiffré pour la supervision.</li>
+  </ul>
+  <figure>
+    <img src="img/stp.jpg" alt="Arbre Spanning-Tree d’un VLAN sur un switch" loading="lazy">
+    <figcaption>Commutation : état de Rapid-PVST+ pour un VLAN, avec le port-channel vers le cœur.</figcaption>
+  </figure>
+
+  <h3>Annuaire et postes</h3>
+  <p>Le contrôleur de domaine DC01 (Windows Server 2022) porte le domaine <code>nexalis.test</code>, le DNS, le DHCP et le serveur NPS.</p>
+  <ul>
+    <li><strong>Organisation</strong> : 11 unités d’organisation et 60 comptes créés par script PowerShell à partir d’un fichier CSV, chacun placé dans l’unité et le groupe de son service, avec changement de mot de passe obligatoire à la première connexion.</li>
+    <li><strong>Politique de mots de passe</strong> : 14 caractères minimum avec complexité, verrouillage après 5 échecs, et un compte d’administration séparé du compte courant.</li>
+    <li><strong>Stratégies de groupe</strong> : verrouillage automatique de session, pare-feu Windows actif, pas d’administrateur local sur les postes et audit des connexions.</li>
+    <li><strong>DHCP</strong> : une étendue par VLAN de service, avec relais par le pare-feu. Le bail est identique côté client et côté serveur.</li>
+    <li><strong>Kerberos</strong> : un mauvais mot de passe produit l’événement 4771, une connexion réussie un ticket 4768 chiffré en AES-256.</li>
+  </ul>
+  <figure>
+    <img src="img/ad.jpg" alt="Capture de l’annuaire Active Directory" loading="lazy">
+    <figcaption>Annuaire : le domaine et ses comptes.</figcaption>
+  </figure>
+
+  <h3>Accès filaire et certificats</h3>
+  <p>L’objectif : un port de switch reste fermé tant que le poste ne s’est pas authentifié, et c’est l’annuaire qui décide.</p>
+  <ul>
+    <li><strong>PKI interne</strong> : une autorité de certification sur DC01 émet le certificat du serveur, utilisé par NPS (802.1X) et par LDAPS.</li>
+    <li><strong>802.1X</strong> : le switch relaie la demande en RADIUS vers NPS, qui vérifie le compte dans l’annuaire (PEAP-MSCHAPv2). Trois comportements démontrés : accès accordé (événement 6272), accès refusé (6273, sans adresse IP) et serveur NPS arrêté (le port reste fermé).</li>
+    <li><strong>LDAPS</strong> : liaison à l’annuaire chiffrée en TLS, testée avec l’outil ldp.</li>
+    <li><strong>DNSSEC</strong> : sur une zone de test, une réponse signée est validée et une signature falsifiée est rejetée.</li>
+    <li><strong>Analyse DHCP</strong> : la séquence DORA d’un poste, derrière le relais du pare-feu, a été capturée puis analysée dans Wireshark.</li>
+  </ul>
+  <figure>
+    <img src="img/802-1x.jpg" alt="Événement 6272 sur le contrôleur de domaine" loading="lazy">
+    <figcaption>802.1X : accès accordé, événement 6272 côté NPS.</figcaption>
+  </figure>
+
+  <h3>Supervision</h3>
+  <p>Zabbix 7.0 et Grafana 11.6 sont installés sur MONLOG01. Six équipements sont supervisés par trois méthodes complémentaires :</p>
+  <ul>
+    <li><strong>Agents Zabbix</strong> sur le contrôleur de domaine, WEB01 et le pare-feu, qui remontent des dizaines de métriques chacun.</li>
+    <li><strong>Ping ICMP</strong> pour vérifier la disponibilité du pare-feu.</li>
+    <li><strong>SNMPv3</strong> (authentification et chiffrement) sur les switchs, avec une liste de contrôle d’accès qui limite les requêtes à MONLOG01.</li>
+  </ul>
+  <div class="note"><strong>Difficulté :</strong> les widgets Zabbix affichaient « Locale en_US not found ». La locale n’était pas générée sur Debian : il a suffi de l’activer dans <code>/etc/locale.gen</code>, de la générer, puis de redémarrer PHP-FPM.</div>
+
+  <h3>Comment on a travaillé ensemble</h3>
+  <p>Chaque membre ne touchait qu’à son périmètre, et les problèmes transversaux se réglaient à deux. Par exemple, après l’ajout de SW3, une règle manquait sur le pare-feu pour sa synchronisation NTP : le camarade chargé du pare-feu l’a ajoutée à ma demande, et j’ai vérifié le résultat de mon côté. Une matrice de flux commune, écrite avant la configuration, a servi de référence à tous.</p>
+
+  <h2>Résultat</h2>
+  <p>Une maquette segmentée, authentifiée et journalisée : 42 tests de recette réalisés et validés par l’équipe. Dans le lab, un même accès refusé est visible à la même seconde sur le pare-feu et sur le serveur de journaux, ce qui permet de reconstituer une chronologie fiable.</p>
+  <p>Limites : syslog des switchs en UDP non chiffré, certificat de WEB01 auto-signé, un seul contrôleur de domaine et un seul pare-feu. Pistes : syslog en TLS, clés SSH et MFA, EAP-TLS, redondance.</p>
+
+  <h2>Ce que j’ai appris</h2>
+  <ul class="learn">
+    <li>Un événement isolé ne prouve rien : il faut relier le compte, l’origine et le résultat entre plusieurs machines.</li>
+    <li>Sans heure commune, les journaux de machines différentes ne sont pas comparables.</li>
+    <li>Un incident se diagnostique couche par couche : un lien LACP configuré d’un seul côté a coupé les invités tant qu’on n’a pas vérifié l’état du lien.</li>
+    <li>Travailler en équipe sur un lab partagé impose de ne toucher qu’à son périmètre et de prévenir les autres avant de modifier quoi que ce soit.</li>
+  </ul>
+
+  <p class="disclaimer">Projet pédagogique sur un lab virtuel isolé : adresses, comptes et machines fictifs. Aucun mot de passe ni secret n’apparaît sur cette page.</p>
+
+  <footer>
+    <a href="../index.html#labs">← Labs et projets</a>
+    <span>Nada Shaala</span>
+  </footer>
+</div>
+<script>
+  if (window.matchMedia('(pointer: fine)').matches) {
+    const spot = document.querySelector('.spotlight');
+    window.addEventListener('pointermove', e => {
+      spot.style.setProperty('--x', e.clientX + 'px');
+      spot.style.setProperty('--y', e.clientY + 'px');
+    });
+  }
+</script>
+</body>
+</html>
